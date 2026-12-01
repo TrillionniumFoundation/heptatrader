@@ -64,6 +64,11 @@ def admitted_receipt(digest: str) -> dict:
 
 
 class ReleaseSimulatorSmokeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # The valid release fixture preserves its declared 0644/0755 modes.
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+
     def assert_installed_fifo_refused(self, *, replace_regular):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
