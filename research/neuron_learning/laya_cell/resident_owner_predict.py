@@ -12,6 +12,21 @@ from .integrity import ContractError, digest, read_json
 from .resident_owner import validate_payload
 
 
+def _single_action_distribution(report):
+    """Convert one correctness probability to the owner's two-class contract."""
+    values = report['action_correct_probs']
+    if values is None:
+        return None
+    if not isinstance(values, list) or len(values) != 1:
+        raise ContractError('LAYA_SELECTED_ACTION_SINGLE_ROW_REQUIRED')
+    probability = values[0]
+    if probability is None:
+        return None
+    if type(probability) not in (int, float) or not 0 <= probability <= 1:
+        raise ContractError('LAYA_SELECTED_ACTION_PROBABILITY')
+    return [probability, 1 - probability]
+
+
 def predict_payload(config, raw_payload, request):
     # Validate all selected bytes/profiles before importing a GPU dependency.
     payload, adapter = validate_payload(raw_payload)
@@ -68,6 +83,6 @@ def predict_payload(config, raw_payload, request):
         'source_prefixes_digest': digest(prefixes), 'source_read_profile': source,
         'anchor_ms': sample['anchor_ms'], 'created_at_ms': int(time.time() * 1000),
         'trained_until_ms': candidate['trained_until_ms'], 'horizon_sec': 300,
-        'price_probs': prices, 'raw_price_probs': raw, 'action_correct_probs': action['action_correct_probs'],
+        'price_probs': prices, 'raw_price_probs': raw, 'action_correct_probs': _single_action_distribution(action),
         'action_output_profile': candidate['action_output_profile'], 'price_output_profile': candidate['price_output_profile'],
         'action_head_is_trade_permission': False, 'broker_orders_sent': 0}
