@@ -34,7 +34,10 @@ class SelectedActionDistributionTests(unittest.TestCase):
         self.candidate = {'candidate_id': 'c' * 64, 'base_id': 'b' * 64,
             'action_output_profile': 'MANUFACTURED_ACTION_PROFILE',
             'price_output_profile': 'MANUFACTURED_PRICE_PROFILE',
-            'trained_until_ms': 900, 'created_at_ms': 800}
+            'trained_until_ms': 900, 'created_at_ms': 800, 'parent_id': 'a' * 64,
+            'objective': {'action_target': owner.ACTION_PARENT_TARGET},
+            'closed_action_source_id': 'd' * 64, 'closed_action_source_sha256': 'e' * 64,
+            'action_training_profile': {'profile_id': 'f' * 64, 'action_optimizer_admitted': True}}
         self.request = {'request_id': 'manufactured-single-row', 'expires_at_ms': 10000}
         self.context = {'candidate': self.candidate, 'base_id': self.candidate['base_id'],
             'request': self.request, 'row': {'state': {'manufactured': True}},
@@ -55,7 +58,7 @@ class SelectedActionDistributionTests(unittest.TestCase):
     def consume(self, output):
         owner._output(output, self.request, {'candidate': self.candidate}, 2001)
 
-    def test_single_row_probabilities_pass_the_unchanged_owner_contract(self):
+    def test_single_row_probabilities_pass_owner_probability_contract(self):
         for probability in (.2, .9, 0., 1.):
             with self.subTest(probability=probability):
                 report = self.report([probability]); saved = deepcopy(report)

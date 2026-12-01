@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from .integrity import ContractError, digest, read_json
-from .resident_owner import validate_payload
+from .resident_owner import SELECTED_OUTPUT_SCHEMA, action_correctness_basis, validate_payload
 
 
 def _single_action_distribution(report):
@@ -76,7 +76,7 @@ def predict_payload(config, raw_payload, request):
         prices = price_calibration.apply(candidate['price_calibration'], raw)
         action = action_policy.action_inference(action_logits, candidate['action_training_profile'])
     cell.assert_frozen()
-    return {'schema': 'heptatrader.laya-selected-price-output.v1',
+    return {'schema': SELECTED_OUTPUT_SCHEMA,
         'request_id': request['request_id'], 'request_digest': digest(request),
         'candidate_id': candidate['candidate_id'], 'base_id': base_id,
         'input_id': digest(row['state']), 'sample_id': sample['sample_id'],
@@ -85,4 +85,5 @@ def predict_payload(config, raw_payload, request):
         'trained_until_ms': candidate['trained_until_ms'], 'horizon_sec': 300,
         'price_probs': prices, 'raw_price_probs': raw, 'action_correct_probs': _single_action_distribution(action),
         'action_output_profile': candidate['action_output_profile'], 'price_output_profile': candidate['price_output_profile'],
+        'action_correctness_basis': action_correctness_basis(candidate),
         'action_head_is_trade_permission': False, 'broker_orders_sent': 0}
