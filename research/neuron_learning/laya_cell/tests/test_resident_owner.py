@@ -90,13 +90,14 @@ class LayaOwnerTests(unittest.TestCase):
         self.request = {'request_id': 'synthetic-request-1', 'created_at_ms': 55000000,
                         'expires_at_ms': 55100000, 'period_sha256': 'b' * 64, 'horizon_sec': 300}
         c = self.payload['candidate']
-        self.output = {'schema': 'heptatrader.laya-selected-price-output.v1',
+        self.output = {'schema': owner.SELECTED_OUTPUT_SCHEMA,
             'request_id': self.request['request_id'], 'request_digest': digest(self.request),
             'candidate_id': c['candidate_id'], 'base_id': c['base_id'], 'trained_until_ms': c['trained_until_ms'],
             'price_output_profile': c['price_output_profile'], 'action_output_profile': c['action_output_profile'],
             'input_id': '5' * 64, 'sample_id': '6' * 64, 'source_prefixes_digest': '7' * 64,
             'anchor_ms': 54999000, 'created_at_ms': 55000000, 'horizon_sec': 300,
             'price_probs': [1 / 7] * 7, 'raw_price_probs': [1 / 7] * 7, 'action_correct_probs': None,
+            'action_correctness_basis': owner.action_correctness_basis(c),
             'action_head_is_trade_permission': False, 'broker_orders_sent': 0}
         m = self.prepared['manifest']
         self.loaded = {'artifact_id': m['artifact_id'], 'artifact_generation': m['generation'],

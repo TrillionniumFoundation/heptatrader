@@ -23,6 +23,9 @@ from .resident_store import write_once
 
 PIN = '78fdb0cf8537e3a84fc6e0a849707559c80881e8'
 PAYLOAD_SCHEMA = 'heptatrader.laya-owner-payload.v1'
+SELECTED_OUTPUT_SCHEMA = 'heptatrader.laya-selected-price-output.v2'
+ACTION_BASIS_SCHEMA = 'heptatrader.laya-action-correctness-basis.v1'
+ACTION_PARENT_TARGET = 'FROZEN_PARENT_ANSWER_CORRECTNESS_ACT_VS_ESCALATE'
 ENROLLMENT_SCHEMA = 'heptatrader.canonical-laya-owner-enrollment.v1'
 ROUTE = 'CANONICAL_LAYA_PRICE_READONLY_V1'
 MAX_PAYLOAD = 8 * 1024**2
@@ -496,9 +499,43 @@ def _binding(receipt, prepared):
           'LAYA_SELECTED_VERSION_BINDING')
 
 
+def action_correctness_basis(candidate):
+    """Describe the trained event, not a calibrated child-answer probability."""
+    objective = candidate.get('objective')
+    _need(isinstance(objective, dict) and objective.get('action_target') == ACTION_PARENT_TARGET,
+          'LAYA_ACTION_CORRECTNESS_TARGET')
+    _need(_digest(candidate.get('parent_id')) and _digest(candidate.get('candidate_id')),
+          'LAYA_ACTION_CORRECTNESS_MODEL_IDENTITY')
+    source_id = candidate.get('closed_action_source_id')
+    source_sha = candidate.get('closed_action_source_sha256')
+    _need((source_id is None and source_sha is None) or
+          (_digest(source_id) and _digest(source_sha)), 'LAYA_ACTION_CORRECTNESS_SOURCE')
+    profile = candidate.get('action_training_profile')
+    _need(profile is None or (isinstance(profile, dict) and _digest(profile.get('profile_id'))
+          and type(profile.get('action_optimizer_admitted')) is bool),
+          'LAYA_ACTION_CORRECTNESS_PROFILE')
+    _need(all(isinstance(candidate.get(k), str) and candidate[k] for k in
+              ('action_output_profile', 'price_output_profile')), 'LAYA_ACTION_CORRECTNESS_OUTPUT')
+    return {
+        'schema': ACTION_BASIS_SCHEMA, 'correctness_target': ACTION_PARENT_TARGET,
+        'answer_basis': 'FIRST_MAX_OF_SAVED_PARENT_PRICE7_EQUALS_OBSERVED_CLASS',
+        'parent_candidate_id': candidate['parent_id'],
+        'feature_candidate_id': candidate['candidate_id'],
+        'closed_action_source_id': source_id, 'closed_action_source_sha256': source_sha,
+        'action_training_profile_id': None if profile is None else profile['profile_id'],
+        'action_optimizer_admitted': False if profile is None else profile['action_optimizer_admitted'],
+        'action_output_profile': candidate['action_output_profile'],
+        'returned_price_output_profile': candidate['price_output_profile'],
+        'classes': ['PARENT_CORRECT', 'PARENT_WRONG'],
+        'corresponds_to_returned_child_answer': False,
+        'natural_population_probability_calibrated': False,
+        'execution_success_probability': False, 'model_or_trade_permission': False,
+    }
+
+
 def _output(value, request, payload, now_ms):
     candidate = payload['candidate']
-    _need(isinstance(value, dict) and value.get('schema') == 'heptatrader.laya-selected-price-output.v1'
+    _need(isinstance(value, dict) and value.get('schema') == SELECTED_OUTPUT_SCHEMA
           and value.get('request_id') == request['request_id'] and value.get('request_digest') == digest(request)
           and value.get('candidate_id') == candidate['candidate_id'] and value.get('base_id') == candidate['base_id']
           and value.get('price_output_profile') == candidate['price_output_profile']
@@ -506,6 +543,12 @@ def _output(value, request, payload, now_ms):
           and value.get('trained_until_ms') == candidate['trained_until_ms']
           and value.get('horizon_sec') == 300 and value.get('action_head_is_trade_permission') is False
           and value.get('broker_orders_sent') == 0, 'LAYA_PRODUCT_OUTPUT_BINDING')
+    # Canonical comparison preserves boolean types and rejects omitted/extra context.
+    basis = action_correctness_basis(candidate)
+    _need(canonical(value.get('action_correctness_basis')) == canonical(basis),
+          'LAYA_PRODUCT_ACTION_CORRECTNESS_BINDING')
+    _need(basis['action_optimizer_admitted'] or value.get('action_correct_probs') is None,
+          'LAYA_PRODUCT_UNSUPPORTED_ACTION_PROBABILITY')
     _need(_digest(value.get('input_id')) and _digest(value.get('sample_id')) and _digest(value.get('source_prefixes_digest')),
           'LAYA_PRODUCT_INPUT_BINDING')
     anchor = value.get('anchor_ms'); created = value.get('created_at_ms')
