@@ -33,3 +33,9 @@ This distinction was required by an observed preexisting on-failure restart
 cycle. It changes neither systemd's existing restart policy nor the protected
 service. The original attempt's strict whole-display comparison and successful
 compensation remain evidence, not a successful recovery.
+
+Independent review additionally required preserving the separate effective
+systemd `path=` executable identity as well as `argv[]`. In systemd's
+`@` command form these can differ. The revised comparison rejects a changed
+executable even when argv and zero endpoint PIDs are identical; the same
+executable check also binds the feed and observed trainer-guard command.

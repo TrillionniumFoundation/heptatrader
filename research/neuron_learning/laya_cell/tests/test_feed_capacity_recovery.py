@@ -274,6 +274,13 @@ class ProtectedObservationTests(unittest.TestCase):
         self.assertTrue(f.protected_processes_equal(before, after))
         self.assertNotEqual(before, after)
 
+    def test_at_style_different_executable_with_same_argv_rejects(self):
+        before, after = self.sample(), self.sample()
+        after["peer"]["ExecStart"] = after["peer"]["ExecStart"].replace(
+            "path=/bin/protected", "path=/bin/foreign", 1)
+        self.assertEqual(f.argv_of(before["peer"]["ExecStart"]), f.argv_of(after["peer"]["ExecStart"]))
+        self.assertFalse(f.protected_processes_equal(before, after))
+
     def test_live_pid_incarnation_or_command_changes_still_reject(self):
         for before, after in (
             (self.sample("7"), self.sample("8")),

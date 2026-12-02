@@ -107,6 +107,13 @@ def argv_of(value):
     return shlex.split(body)
 
 
+def executable_of(value):
+    require(value.count("argv[]=") == 1, "ONE_EFFECTIVE_COMMAND_REQUIRED")
+    match = re.match(r"^\{\s*path=(.*?)\s*;\s*argv\[\]=", value)
+    require(match is not None and bool(match.group(1).strip()), "EFFECTIVE_EXECUTABLE_REQUIRED")
+    return match.group(1).strip()
+
+
 def leaf_inventory(home):
     """Preserve unit/drop-in bytes and symlink leaves without following them."""
     answer = {}
@@ -150,6 +157,8 @@ def protected_processes_equal(before, after):
         old_argv = argv_of(old_exec) if old_exec else []
         new_argv = argv_of(new_exec) if new_exec else []
         if old_argv != new_argv:
+            return False
+        if old_exec and executable_of(old_exec) != executable_of(new_exec):
             return False
         if old["MainPID"] != "0" and old["ExecMainStartTimestampMonotonic"] != new["ExecMainStartTimestampMonotonic"]:
             return False
@@ -215,6 +224,7 @@ def live_capacity_config(home, state_root, feed_root):
     require(len(argv) == 8 and argv[1:4] == ["-B", "-m", "historical_training.resident_resource_guard"]
             and argv[4] == "--config" and argv[6:] == ["--role", "trainer"],
             "RECOGNIZED_LIVE_TRAINER_GUARD_REQUIRED")
+    require(executable_of(effective["ExecStart"]) == argv[0], "LIVE_GUARD_EXECUTABLE_CHANGED")
     guard_path = Path(argv[5])
     require(guard_path.parent == home / ".config/heptatrader-laya-resident",
             "GUARD_CONFIG_SCOPE")
@@ -298,6 +308,7 @@ def prepare(config_path, expected_config, expected_unit, previous=None):
             and "WorkingDirectory=" + str(runtime) in lines, "OWNED_FEED_UNIT_REQUIRED")
     effective = show(FEED)
     require(effective["FragmentPath"] == str(unit)
+            and executable_of(effective["ExecStart"]) == "/usr/bin/python3"
             and argv_of(effective["ExecStart"]) == ["/usr/bin/python3", "-B", "-m",
                 "laya_cell.resident_feed", "--config", str(path)], "EFFECTIVE_FEED_COMMAND_CHANGED")
     require(effective["ActiveState"] == "activating" and effective["SubState"] == "auto-restart"
@@ -446,7 +457,9 @@ def transaction(plan, ctx, evidence, observe_seconds=10):
             require(current["ActiveState"] == "active" and int(current["MainPID"]) > 0,
                     "RECOVERED_FEED_NOT_ACTIVE")
             require(current["FragmentPath"] == str(unit)
-                    and argv_of(current["ExecStart"])[-1] == plan["new_configuration"]
+                    and executable_of(current["ExecStart"]) == "/usr/bin/python3"
+                    and argv_of(current["ExecStart"]) == ["/usr/bin/python3", "-B", "-m",
+                        "laya_cell.resident_feed", "--config", plan["new_configuration"]]
                     and current["DropInPaths"] == plan["effective_feed_dropins"]
                     and current["UnitFileState"] == plan["enabled_state"], "FEED_EXECUTION_BINDING_CHANGED")
             if time.monotonic() >= deadline:
