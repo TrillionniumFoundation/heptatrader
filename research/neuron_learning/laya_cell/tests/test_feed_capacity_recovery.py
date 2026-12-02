@@ -90,7 +90,7 @@ class Fixture:
                                   "historical_training.resident_resource_guard --config "
                                   + str(self.guard_path) + " --role trainer ; }")
         else:
-            common["ExecStart"] = "{ stable protected command }"
+            common["ExecStart"] = "{ path=/bin/protected ; argv[]=/bin/protected ; }"
         return common
 
     def systemctl(self, *args, **kwargs):
@@ -259,6 +259,29 @@ class CapacityTests(unittest.TestCase):
                 with patch.object(f, "inspect_storage", return_value={**state, **change}):
                     with self.assertRaises(f.ContractError):
                         f.capacity_check({}, Path("/synthetic"))
+
+
+class ProtectedObservationTests(unittest.TestCase):
+    def sample(self, pid="0", stamp="100", display="old", command="/bin/protected"):
+        return {"peer": {"MainPID": pid, "ExecMainStartTimestampMonotonic": stamp,
+                         "ExecStart": "{ path=" + command + " ; argv[]=" + command +
+                                      " ; start_time=[" + display + "] ; }",
+                         "NRestarts": "5", "ActiveState": "activating", "SubState": "auto-restart"}}
+
+    def test_exited_process_display_changes_are_not_live_identity_changes(self):
+        before, after = self.sample(), self.sample(stamp="200", display="new")
+        after["peer"]["NRestarts"] = "6"
+        self.assertTrue(f.protected_processes_equal(before, after))
+        self.assertNotEqual(before, after)
+
+    def test_live_pid_incarnation_or_command_changes_still_reject(self):
+        for before, after in (
+            (self.sample("7"), self.sample("8")),
+            (self.sample("7"), self.sample("7", stamp="200")),
+            (self.sample(), self.sample(command="/bin/foreign")),
+            (self.sample(), self.sample("9")),
+        ):
+            self.assertFalse(f.protected_processes_equal(before, after))
 
 
 if __name__ == "__main__":

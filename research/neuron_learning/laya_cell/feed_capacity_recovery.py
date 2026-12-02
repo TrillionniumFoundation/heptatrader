@@ -127,8 +127,53 @@ def leaf_inventory(home):
 
 def protect_states():
     return {n: {k: v for k, v in show(n).items()
-                if k in ("MainPID", "ExecStart", "ExecMainStartTimestampMonotonic")}
+                if k in ("MainPID", "ExecStart", "ExecMainStartTimestampMonotonic",
+                         "ActiveState", "SubState", "NRestarts")}
             for n in PROTECTED}
+
+
+def protected_processes_equal(before, after):
+    """Compare live identities and effective commands, not exited-run display data.
+
+    A service with MainPID=0 at both observations has no retained live process.
+    Its existing on-failure timer can update the last exited command's display
+    timestamps. Preserve those observations, while still rejecting changed
+    configured commands, any endpoint PID change, or a live PID incarnation.
+    """
+    if set(before) != set(after):
+        return False
+    for name, old in before.items():
+        new = after[name]
+        if old["MainPID"] != new["MainPID"]:
+            return False
+        old_exec, new_exec = old["ExecStart"], new["ExecStart"]
+        old_argv = argv_of(old_exec) if old_exec else []
+        new_argv = argv_of(new_exec) if new_exec else []
+        if old_argv != new_argv:
+            return False
+        if old["MainPID"] != "0" and old["ExecMainStartTimestampMonotonic"] != new["ExecMainStartTimestampMonotonic"]:
+            return False
+    return True
+
+
+def reconcile_previous(home, previous):
+    if previous is None:
+        return None
+    require(HEX64.fullmatch(previous), "PREVIOUS_PLAN_ID")
+    root = home / ".local/state/heptatrader/feed-capacity-repairs" / previous
+    failure_snap = snapshot(root / "FAILED_PREFIX.json", 65536, 0o400)
+    failure = parse(failure_snap[1])
+    previous_plan = parse(snapshot(root / "PLAN.json", 1024**2, 0o400)[1])
+    require(digest(previous_plan) == previous and not (root / "RESULT.json").exists(),
+            "PREVIOUS_FAILED_PLAN_IDENTITY")
+    require(failure.get("original_unit_restored") is True and failure.get("rollback_error") is None,
+            "PREVIOUS_COMPENSATION_NOT_CONFIRMED")
+    unit = home / ".config/systemd/user" / FEED
+    require(sha(snapshot(unit, 16384, 0o600)[1]) == previous_plan["old_unit_sha256"]
+            and sha(snapshot(Path(previous_plan["old_configuration"]), 1024**2, 0o400)[1])
+            == previous_plan["old_configuration_sha256"], "PREVIOUS_RESTORATION_DRIFT")
+    return {"plan_sha256": previous, "failed_prefix_sha256": sha(failure_snap[1]),
+            "old_unit_and_configuration_restoration_reverified": True}
 
 
 def validate_transition(before, after):
@@ -226,7 +271,7 @@ def capacity_check(config, feed_root):
     return {"feed": used, "state": state, "projected_additional_bytes": added}
 
 
-def prepare(config_path, expected_config, expected_unit):
+def prepare(config_path, expected_config, expected_unit, previous=None):
     home = Path.home()
     require(os.geteuid() != 0, "USER_SERVICE_ONLY")
     path = Path(config_path)
@@ -266,7 +311,9 @@ def prepare(config_path, expected_config, expected_unit):
     next_unit = unit_snap[1].replace(old_line.encode(), old_line.replace(str(path), str(next_path)).encode(), 1)
     require(next_unit != unit_snap[1], "NONEMPTY_CONFIGURATION_SWITCH")
     plan = {
-        "schema": "heptatrader.feed-capacity-recovery-plan.v1",
+        "schema": "heptatrader.feed-capacity-recovery-plan.v2",
+        "operation_source_sha256": sha(Path(__file__).read_bytes()),
+        "previous_compensated_attempt": reconcile_previous(home, previous),
         "old_configuration": str(path), "old_configuration_sha256": sha(config_snap[1]),
         "new_configuration": str(next_path), "new_configuration_sha256": sha(next_raw),
         "old_unit_sha256": sha(unit_snap[1]), "new_unit_sha256": sha(next_unit),
@@ -407,7 +454,9 @@ def transaction(plan, ctx, evidence, observe_seconds=10):
             time.sleep(min(1.0, deadline - time.monotonic()))
         count = verify_history(ctx["feed_root"], history)
         require(leaf_inventory(home) == plan["protected_unit_files"], "PROTECTED_UNIT_FILE_CHANGED")
-        require(protect_states() == peers, "PROTECTED_SERVICE_CHANGED")
+        peers_after = protect_states()
+        save(evidence, "PROTECTED.after.json", peers_after)
+        require(protected_processes_equal(peers, peers_after), "PROTECTED_SERVICE_CHANGED")
         require(snapshot(unit, 16384, 0o600)[1] == ctx["next_unit"], "NEW_UNIT_CHANGED")
         require(snapshot(Path(plan["old_configuration"]), 1024**2, 0o400) == ctx["config_snap"],
                 "OLD_CONFIGURATION_CHANGED")
@@ -426,6 +475,9 @@ def transaction(plan, ctx, evidence, observe_seconds=10):
                   "runtime_replaced": False, "trading_authority": False,
                   "model_selected": False, "resource_guards_changed": False,
                   "service_observations": statuses, "feed_progress": progress,
+                  "protected_live_endpoint_identities_and_effective_commands_preserved": True,
+                  "protected_lifecycle_metadata_changed": [n for n in peers if peers[n] != peers_after[n]],
+                  "uninterrupted_protected_service_uptime_claimed": False,
                   "compensation_scope": "OWNER_ORDINARY_FAILURE_PATH",
                   "process_crash_recovery_claimed": False}
         save(evidence, "RESULT.json", result)
@@ -470,10 +522,12 @@ def main():
     p.add_argument("--expected-unit-sha256", required=True)
     p.add_argument("--apply", action="store_true")
     p.add_argument("--expected-plan-sha256")
+    p.add_argument("--previous-compensated-plan-sha256")
     a = p.parse_args()
     os.umask(0o077)
     if not a.apply:
-        plan, ctx = prepare(a.config, a.expected_config_sha256, a.expected_unit_sha256)
+        plan, ctx = prepare(a.config, a.expected_config_sha256, a.expected_unit_sha256,
+                            a.previous_compensated_plan_sha256)
         print(json.dumps({"plan": plan, "plan_sha256": digest(plan), "observed": ctx["observed"],
                           "new_unit_utf8": ctx["next_unit"].decode()}, indent=2))
         return
@@ -486,7 +540,8 @@ def main():
     try:
         regular(lock_path, 1024, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        plan, ctx = prepare(a.config, a.expected_config_sha256, a.expected_unit_sha256)
+        plan, ctx = prepare(a.config, a.expected_config_sha256, a.expected_unit_sha256,
+                            a.previous_compensated_plan_sha256)
         require(a.expected_plan_sha256 == digest(plan), "REVIEWED_PLAN_CHANGED")
         evidence = root / digest(plan)
         # A prior prefix, complete or unknown, requires explicit reconciliation.

@@ -13,3 +13,23 @@ Private instance configuration, history manifests, paths and operational receipt
 ## Validation
 
 The focused hermetic controls cover the concrete service-change risks: no-write plan, exact one-field switch, unchanged history/runtime/other units, start failure compensation, failure after a completed rename, foreign-owner refusal, history tamper, configuration tamper, symlink rejection, forbidden quota/authority changes and existing reserve exhaustion. These tests create temporary local files and a fake service boundary; they do not contact systemd, a broker, a model or a live feed.
+
+## Process observations after a compensated attempt
+
+Version 2 of the plan binds the complete operator source digest and, when
+provided, the exact previously compensated attempt. The old failed prefix
+remains immutable, and old unit/config bytes are reverified before a new plan.
+
+The protected-process comparison preserves effective executable arguments and
+endpoint PIDs; it also preserves the start identity of every live nonzero PID.
+A service observed with PID zero at both endpoints has no retained live process.
+Its existing restart policy may change the *last exited execution* timestamps
+and restart count. These raw before/after observations are retained separately;
+the receipt does not assert uninterrupted uptime or no intervening restarts.
+Actual endpoint PID changes, live-process incarnation changes, changed commands
+or any protected unit/drop-in byte change still reject the recovery.
+
+This distinction was required by an observed preexisting on-failure restart
+cycle. It changes neither systemd's existing restart policy nor the protected
+service. The original attempt's strict whole-display comparison and successful
+compensation remain evidence, not a successful recovery.
