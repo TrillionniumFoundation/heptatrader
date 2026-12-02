@@ -1,0 +1,215 @@
+{
+  "schema": "hepta-laya-joint-scorer-reachability-development-v1",
+  "scope": "FROZEN_CACHED_PREFIX_REAL_ARITHMETIC_EFFECTIVE_WEIGHTS",
+  "data_scope": "ORIGINAL_32_TRAIN_PLUS_10_HISTORICAL_PER_RENDERER_ALL_DEVELOPMENT",
+  "gradient_calls": 0,
+  "optimizer_steps": 0,
+  "full_model_forwards": 0,
+  "rows": 84,
+  "pair_checks": 504,
+  "cached_real_scorer_row_evaluations": 168,
+  "full_encoder_or_upstream_evaluations": 0,
+  "numerical_runtime": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "analytic_dtype": "float64",
+    "matrix_reconstruction_dtype": "float32_then_widen"
+  },
+  "up_rank_constraint_relaxed": true,
+  "rank_relaxation": "Any 4x768 upstream update allowed for upper bound, containing every rank-2 final adapter.",
+  "arbitrary_factor_gauge_float32_certified": false,
+  "device_roundoff_certified": false,
+  "input_identities": {
+    "adapters": {
+      "parent_adapter.safetensors": {
+        "bytes": 9572,
+        "sha256": "52adec4b889f2898d554877e3534f3121503f88850920868e9adc5b6547a7a73"
+      },
+      "latest_adapter.safetensors": {
+        "bytes": 9988,
+        "sha256": "94a8a2275e92fa6343b5c2b662c3a440c3cc870f067d73e86bb1c0069b880ee0"
+      }
+    },
+    "original_norm_contract_sources": {
+      "job_source/model.py": {
+        "bytes": 11087,
+        "sha256": "64bfa801f4d98c795f64d76fedea70c377b5b9225a26d73c426893e5338be29d"
+      },
+      "source/resident_model.py": {
+        "bytes": 4248,
+        "sha256": "5d4c0dc65fd5b765f4f01e949220854a352ef5cb2e984e5551d2470ec4f34cdb"
+      }
+    },
+    "selected_base_header": {
+      "bytes": 17504,
+      "sha256": "22ab94329063133fdd2944997b906bb6076d2cfd3e43eb05d7ea92187e9c3984",
+      "model_file_size_bytes": 643835514,
+      "whole_model_current_sha256_reverified": false
+    },
+    "additional_selected_tensors": {
+      "bytes": 7680,
+      "tensors": {
+        "act_head.0.last4": {
+          "shape": [
+            256,
+            4
+          ],
+          "dtype": "F16",
+          "sha256": "dab5715859cb8cdaae0f224cf448306969122231767e7922c885faec10e9031f"
+        },
+        "act_head.2.weight": {
+          "shape": [
+            2,
+            256
+          ],
+          "dtype": "F16",
+          "sha256": "7cd93c8deb4e7344abb1f881433e97542468c1eda56ed373174470f0f49dc3ac"
+        },
+        "scorer.0.bias": {
+          "shape": [
+            768
+          ],
+          "dtype": "F16",
+          "sha256": "0a819110421e012d0fc7c9d100f2f54bdb5322daa22602f295ab4e09e2e324b4"
+        },
+        "scorer.0.weight": {
+          "shape": [
+            768
+          ],
+          "dtype": "F16",
+          "sha256": "5bc32862b018e270951b5a27bf3ae0407d19d135bec54152d1488930ce7a6c54"
+        },
+        "scorer.1.bias": {
+          "shape": [
+            768
+          ],
+          "dtype": "F16",
+          "sha256": "bcb5d9320b4be975f665070fc4a6d68ff3c63ef8550cfe37e44f12d89373368e"
+        }
+      }
+    },
+    "scorer_base_selected_range": {
+      "bytes": 1181186,
+      "sha256": "f4d03f3d03dd5e8e96864649ec48a8483fe5fdd89f5542f98d7d47a6d0fbe672"
+    }
+  },
+  "source_norm_contract": {
+    "center": "parent_effective reset after restore_parent; not original base-only or current-centered",
+    "scorer_parent_adapters_included": true,
+    "parent_action_adapter_absent": true,
+    "parent_action_effect": "ZERO_B_INITIALIZATION",
+    "action_parent_is_base_weight": true,
+    "current_action_delta_is_current_minus_parent": true,
+    "represented_f32_norm_reconstruction": {
+      "scorer.1": {
+        "base_squared": 383.3194572721932,
+        "delta_squared": 3.6469430826074976e-05
+      },
+      "scorer.3": {
+        "base_squared": 0.17342025434567926,
+        "delta_squared": 3.811941200678466e-06
+      },
+      "act_head.2": {
+        "base_squared": 0.685321368550472,
+        "delta_squared": 1.8948266302474426e-06
+      }
+    },
+    "differences_from_archived_f64_norm_summations": {
+      "scorer.1": {
+        "base_squared": 0.0,
+        "delta_squared": -6.776263578034403e-21
+      },
+      "scorer.3": {
+        "base_squared": 5.551115123125783e-17,
+        "delta_squared": 8.470329472543003e-22
+      },
+      "act_head.2": {
+        "base_squared": 0.0,
+        "delta_squared": 0.0
+      }
+    }
+  },
+  "implementation_parity": {
+    "current_logit_max_abs": 2.2611254513194012e-06,
+    "current_gelu_max_abs": 8.121659263338188e-06,
+    "current_argmax_matches_saved": true,
+    "parent_current_argmax_same": true
+  },
+  "radii": {
+    "upstream_layer": 0.09789272920807157,
+    "last_layer": 0.0020821878778443555,
+    "global_effective": 0.04900116063007394,
+    "upstream_global_envelope": 0.04898182230648489,
+    "current_act_frozen_cost2": 1.8948266302474426e-06
+  },
+  "summary": {
+    "JOINT_ORIGINAL_LAYER_AND_GLOBAL": {
+      "all_pairs_strict": true,
+      "numerically_excluded_rows": 84,
+      "numerically_excluded_pairs": 504,
+      "minimum_remaining_gap": 0.009696304570994688
+    },
+    "JOINT_ORIGINAL_LAYERS_GLOBAL_IGNORED": {
+      "all_pairs_strict": true,
+      "numerically_excluded_rows": 84,
+      "numerically_excluded_pairs": 504,
+      "minimum_remaining_gap": 0.009642369703890704
+    }
+  },
+  "necessary_radius_by_profile": {
+    "COMPACT_CAUSAL_FINANCIAL_FEATURES10_V1": {
+      "rows": 42,
+      "radius_lower": {
+        "common_layer_global_ignored": {
+          "minimum": 0.07255471954117802,
+          "median": 0.08198329935581936,
+          "minimum_multiple_of_original_005": 14.510943908235605
+        },
+        "common_layer_with_half_global": {
+          "minimum": 0.09501949126515985,
+          "median": 0.10705958990627606,
+          "minimum_multiple_of_original_005": 19.00389825303197
+        }
+      }
+    },
+    "LEGACY_RAW_CAUSAL_QUOTES_V1": {
+      "rows": 42,
+      "radius_lower": {
+        "common_layer_global_ignored": {
+          "minimum": 0.055059093407150414,
+          "median": 0.07945587443738278,
+          "minimum_multiple_of_original_005": 11.011818681430082
+        },
+        "common_layer_with_half_global": {
+          "minimum": 0.07359668895355584,
+          "median": 0.1040377230840358,
+          "minimum_multiple_of_original_005": 14.719337790711167
+        }
+      }
+    }
+  },
+  "radius_lower_scope": "Numerical necessary-threshold estimates in real-arithmetic frozen-prefix effective-weight model; not an exact interval certificate, a feasible edit, or a recommended new production radius. Common per-layer r; second convention sets global relative radius r/2.",
+  "radius_threshold_guard": {
+    "relative_downward_margin": 1e-10,
+    "final_nextafter_toward_zero": true,
+    "directed_interval_arithmetic_used": false
+  },
+  "act_decision_protection": {
+    "current_action_weights_fixed": true,
+    "any_price_probability_simplex_gap_change_bound": 0.5975612536970726,
+    "saved_minimum_ACT_minus_ESCALATE_margin": 2470.3729248046875,
+    "strict_decision_preservation_in_real_arithmetic": true,
+    "conditional_on_saved_reference_margin_as_real_arithmetic_anchor": true,
+    "exact_act_logits_preserved": false,
+    "device_roundoff_bound_claimed": false
+  },
+  "equations": {
+    "pair_coefficient": "c_k = 1.13 ||x_i-x_j|| + .8 min(||x_i||,||x_j||) |z_i,k-z_j,k|",
+    "pair_bound": "r3 ||g_i-g_j|| + r1 (||w_parent[:4] .* c|| + r3 max(c))",
+    "proof": "For phi GELU, phi prime has Lipschitz constant <=.8 and absolute value <=1.13. Decompose each paired activation increment, apply Cauchy-Schwarz over editable rows, then over final row perturbation."
+  },
+  "cpu_seconds": 0.587388381,
+  "wall_seconds": 0.3171447189961327,
+  "public_summary_contains_private_features_or_weights": false
+}
