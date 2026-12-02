@@ -1,0 +1,215 @@
+--- hepta_fx_readonly_probe_v1.py
++++ hepta_fx_readonly_probe_v2.py
+@@ -80,6 +80,12 @@
+         self.valid_pair_tick_events = 0
+         self.last_valid_pair_at_ms: int | None = None
+ 
++    def invalidate_legs(self) -> None:
++        # A connection-state message is never a fresh quote. Both legs must
++        # be observed anew after the next positive current-session 2104.
++        self.bid = None
++        self.ask = None
++
+     def market_type(self, value: int) -> None:
+         self.data_type = value
+         if value != 1:
+@@ -130,22 +136,55 @@
+         self.ready = threading.Event()
+         self.farm_id: str | None = None
+         self.ready_since = 0.0
++        self.phase = "UNATTESTED"
++        self.hard_failure = None
++        self.generation = 0
++        self.transitions = []
+ 
+     def observe(self, code: int, message: str) -> None:
+         farm = message.rsplit(":", 1)[-1].strip().lower()
+-        if farm not in ("cashfarm", "hfarm"):
+-            return  # Other farms' 2104 do not authorize CASH market data.
+-        if code == 2104:
++        # IBKR's official codes distinguish connecting (2119), disconnected
++        # (2103) and lost transport (1100). This isolated diagnostic waits for
++        # a connecting farm; no production guard or quote TTL changes.
++        if code in (1100, 1101, 1300, 2110):
++            self.phase = "TRANSPORT_OR_DATA_LOST"
++            self.hard_failure = "IB_CONNECTION_OR_DATA_LOST_" + str(code)
++            self.ready.clear()
++            self.ready_since = 0.0
++        elif farm not in ("cashfarm", "hfarm"):
++            return
++        elif self.hard_failure is not None:
++            return  # A true disconnect cannot be healed inside this capture.
++        elif code == 2104:
+             self.farm_id = farm
+             self.ready_since = time.monotonic()
+             self.ready.set()
+-        elif code in (2103, 2119):
++            self.phase = "READY"
++        elif code == 2119:
++            self.farm_id = farm
+             self.ready.clear()
+             self.ready_since = 0.0
++            self.phase = "CONNECTING"
++        elif code == 2103:
++            self.farm_id = farm
++            self.ready.clear()
++            self.ready_since = 0.0
++            self.phase = "DISCONNECTED"
++            self.hard_failure = "CASH_FARM_DISCONNECTED_2103"
++        else:
++            return
++        self.generation += 1
++        if len(self.transitions) < 64:
++            self.transitions.append({"code": code, "phase": self.phase,
++                "farm": farm if farm in ("cashfarm", "hfarm") else None,
++                "at_ms": time.time_ns() // 1_000_000,
++                "generation": self.generation})
+ 
+     def wait_stable(self, stable_sec: float, timeout_sec: float) -> bool:
+         deadline = time.monotonic() + timeout_sec
+         while time.monotonic() < deadline:
++            if self.hard_failure is not None:
++                return False
+             if self.ready.is_set() and time.monotonic() - self.ready_since >= stable_sec:
+                 return True
+             time.sleep(0.02)
+@@ -169,6 +208,7 @@
+     gate = QuoteWireGate(client_id)
+     quotes = LiveQuoteState()
+     farm = CashFarmLease()
++    state_lock = threading.RLock()
+     errors: list[dict] = []
+     ready = threading.Event()
+ 
+@@ -176,6 +216,7 @@
+         def __init__(self):
+             EClient.__init__(self, self)
+             self.lost = False
++            self.ignored_unattested_price_callbacks = 0
+ 
+         def sendMsg(self, message):
+             gate.check(message)
+@@ -185,18 +226,28 @@
+             ready.set()
+ 
+         def error(self, request_id, code, message, *args):
+-            if request_id == -1:
+-                farm.observe(code, message)
+-            if len(errors) < 32:
+-                errors.append({"request_id": request_id, "code": code})
++            with state_lock:
++                if request_id == -1:
++                    before = farm.generation
++                    farm.observe(code, message)
++                    if farm.generation != before:
++                        quotes.invalidate_legs()
++                if len(errors) < 32:
++                    errors.append({"request_id": request_id, "code": code,
++                                   "at_ms": time.time_ns() // 1_000_000})
+ 
+         def marketDataType(self, request_id, data_type):
+-            if request_id == REQUEST_ID:
+-                quotes.market_type(data_type)
++            with state_lock:
++                if request_id == REQUEST_ID:
++                    quotes.market_type(data_type)
+ 
+         def tickPrice(self, request_id, field, price, attrib):
+-            if request_id == REQUEST_ID:
+-                quotes.price(field, price, time.time_ns() // 1_000_000)
++            with state_lock:
++                if request_id == REQUEST_ID:
++                    if farm.ready.is_set() and farm.hard_failure is None:
++                        quotes.price(field, price, time.time_ns() // 1_000_000)
++                    else:
++                        self.ignored_unattested_price_callbacks += 1
+ 
+         def connectionClosed(self):
+             self.lost = True
+@@ -213,7 +264,10 @@
+     client = QuoteReader()
+     worker = None
+     result = {
+-        "schema": "heptatrader.fx-read-only-broker-probe.v1",
++        "schema": "heptatrader.fx-read-only-broker-probe.v2",
++        "connecting_does_not_imply_disconnected": True,
++        "fresh_leg_fence_after_farm_change": True,
++        "source_semantics_url": "https://www.interactivebrokers.com/docs/tws-api/doc/error/codes",
+         "status": "UNAVAILABLE", "read_only": True,
+         "mutation_authorized": False, "same_broker_valuation_time_proven": False,
+         "instrument": INSTRUMENT, "quote_source": "IB_API_LIVE_BID_ASK",
+@@ -225,7 +279,9 @@
+         if not ready.wait(handshake_sec):
+             result["status"] = "HANDSHAKE_TIMEOUT"
+         elif not farm.wait_stable(farm_stability_sec, handshake_sec):
+-            result["status"] = "CASH_FARM_UNATTESTED"
++            result["status"] = (farm.hard_failure or
++                ("WAITING_FOR_FARM_TIMEOUT" if farm.phase == "CONNECTING"
++                 else "CASH_FARM_UNATTESTED"))
+         elif client.lost or not client.isConnected() or not farm.ready.is_set():
+             result["status"] = "CONNECTION_LOST"
+         else:
+@@ -240,16 +296,25 @@
+             client.reqMktData(REQUEST_ID, contract, "", False, False, [])
+             deadline = time.monotonic() + window_sec
+             while time.monotonic() < deadline:
+-                if client.lost or not client.isConnected() or not farm.ready.is_set():
++                if client.lost or not client.isConnected() or farm.hard_failure is not None:
+                     break
++                # CONNECTING is a bounded waiting state, never admission.
++                # No resubscription, reconnect or order operation is issued.
+                 time.sleep(max(0.0, min(0.1, deadline - time.monotonic())))
+-            result["live_quote"] = quotes.evidence(time.time_ns() // 1_000_000)
+-            result["status"] = ("CONNECTION_LOST" if client.lost or not client.isConnected()
+-                                else "CASH_FARM_LOST" if not farm.ready.is_set()
+-                                else "LIVE_BID_ASK" if result["live_quote"] is not None
+-                                else "NO_LIVE_BID_ASK")
+-            if result["status"] != "LIVE_BID_ASK":
+-                result["live_quote"] = None
++            with state_lock:
++                farm_stable = (farm.ready.is_set() and farm.hard_failure is None and
++                    time.monotonic() - farm.ready_since >= farm_stability_sec)
++                result["quote_sample_at_ms"] = time.time_ns() // 1_000_000
++                result["quote_sample_farm_generation"] = farm.generation
++                result["live_quote"] = (quotes.evidence(result["quote_sample_at_ms"])
++                                         if farm_stable else None)
++                result["status"] = ("CONNECTION_LOST" if client.lost or not client.isConnected()
++                                    else farm.hard_failure if farm.hard_failure is not None
++                                    else "WAITING_FOR_FARM_TIMEOUT" if not farm_stable
++                                    else "LIVE_BID_ASK" if result["live_quote"] is not None
++                                    else "NO_LIVE_BID_ASK")
++                if result["status"] != "LIVE_BID_ASK":
++                    result["live_quote"] = None
+     except (OSError, ValueError, ProbeViolation) as error:
+         result["status"] = ("PROBE_UNSAFE_SEND" if isinstance(error, ProbeViolation)
+                             else "PROBE_TRANSPORT_FAILURE")
+@@ -266,7 +331,18 @@
+             result["disconnect_error"] = "PROBE_DISCONNECT_FAILED"
+         if worker is not None:
+             worker.join(2)
++        with state_lock:
++            if result["status"] == "LIVE_BID_ASK" and (
++                farm.hard_failure is not None or not farm.ready.is_set() or
++                farm.generation != result.get("quote_sample_farm_generation") or
++                quotes.data_type != 1):
++                result["status"] = "FARM_OR_TYPE_CHANGED_AFTER_SAMPLE"
++                result["live_quote"] = None
+         result["cash_farm_attested_at_end"] = farm.ready.is_set()
++        result["cash_farm_phase_at_end"] = farm.phase
++        result["cash_farm_hard_failure"] = farm.hard_failure
++        result["farm_transitions"] = farm.transitions
++        result["ignored_unattested_price_callbacks"] = client.ignored_unattested_price_callbacks
+         result["cash_farm_id"] = farm.farm_id
+         result["market_data_type"] = quotes.data_type
+         result["tick_callbacks"] = quotes.tick_count
+@@ -315,8 +391,8 @@
+     ap.add_argument("--cycles", type=int, default=1)
+     ap.add_argument("--reconnect-delay-sec", type=float, default=12)
+     args = ap.parse_args(argv)
+-    if not 1 <= args.cycles <= 3 or not 1 <= args.window_sec <= 20:
+-        ap.error("cycles 1..3 and window-sec 1..20 required")
++    if args.cycles != 1 or not 1 <= args.window_sec <= 35:
++        ap.error("one diagnostic cycle and window-sec 1..35 required")
+     if not 10 <= args.reconnect_delay_sec <= 120:
+         ap.error("reconnect-delay-sec 10..120 required")
+     try:

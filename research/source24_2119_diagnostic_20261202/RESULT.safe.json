@@ -1,0 +1,57 @@
+{
+  "schema": "heptatrader.research.source24-2119-safe-summary.v1",
+  "production_deployed": false,
+  "model_changes": 0,
+  "production_control_changes": 0,
+  "old_evidence_deleted": false,
+  "probe_v1": {
+    "source_sha256": "efe957fe6a12f0d4d459286da9d78f12ca35eb39e0e5cc034f357a899948ee07",
+    "status": "CASH_FARM_LOST",
+    "elapsed_seconds": 2.4910395619808696,
+    "tick_callbacks": 0,
+    "order_send_count": 0,
+    "stdout_sha256": "0808f1fb463ad04ecb485e66435b0366cd3e3bf19cf6192ff7ecaafdcc4a0f6f",
+    "persistent_broker_outage_inference_withdrawn": true
+  },
+  "probe_v2": {
+    "source_sha256": "a77361551b500a55c96503b50dd42028c974722dca1df3f1f40044d43ecc33a2",
+    "status": "LIVE_BID_ASK",
+    "elapsed_seconds": 35.99177502800012,
+    "tick_callbacks": 23,
+    "valid_pair_tick_events": 16,
+    "market_data_type": 1,
+    "final_pair_max_age_ms": 613,
+    "farm_codes": [
+      2104,
+      2119,
+      2104
+    ],
+    "connecting_to_positive_ms": 3035,
+    "order_send_count": 0,
+    "allowed_send_counts": {
+      "71": 1,
+      "59": 1,
+      "1": 1,
+      "2": 1
+    },
+    "stdout_sha256": "0e190b4d0dcd985de4f16c8cc145a3c3b77dc834cc46dd0971befb15a6b39fd3",
+    "process_deadline_seconds": 55,
+    "cycles": 1
+  },
+  "offline_tests": {
+    "schema": "heptatrader.research-quote-diagnostic-tests.v1",
+    "tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "broker_connections": 0,
+    "source_sha256": "a77361551b500a55c96503b50dd42028c974722dca1df3f1f40044d43ecc33a2"
+  },
+  "limitations": [
+    "Separate captures at different times; not a paired broker-state experiment.",
+    "No continuous 300-second outcome or source24 readiness certification.",
+    "Quote callback times are not broker NAV valuation timestamps.",
+    "No model quality or independent financial efficacy claim.",
+    "No change to Execution catchup or production source admission."
+  ],
+  "official_error_code_source": "https://www.interactivebrokers.com/docs/tws-api/doc/error/codes"
+}
