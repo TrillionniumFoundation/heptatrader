@@ -97,10 +97,12 @@ class JobInputValidationTests(unittest.TestCase):
             'closed_action_source_id': source['source_id'],
             'closed_action_parent_id': source['parent_id'],
             'closed_action_training_cutoff_ms': original.CUTOFF,
+            'native_binary': 'fixture-preflight-only', 'native_binary_sha256': 'a' * 64,
         }
 
     def admit(self, job=None):
         with patch.object(worker, 'require_pocket4_gpu', side_effect=_InputsAccepted), \
+                patch.object(worker, 'ResidentNative'), \
                 patch.object(worker, 'load_verified_laya', side_effect=AssertionError('model loading forbidden')):
             worker.run_job(self.job if job is None else job, old_learner_verified=True)
 
@@ -166,6 +168,19 @@ class JobInputValidationTests(unittest.TestCase):
             changed['data_fingerprint'] = 'f' * 64
             with self.subTest(policy=policy.SCHEMA), self.assertRaisesRegex(ContractError, 'EPISODE_ROW_FINGERPRINT'):
                 self.admit(changed)
+
+    def test_native_capability_rejection_precedes_gpu_and_model_loading(self):
+        with patch.object(worker, 'ResidentNative') as native, \
+                patch.object(worker, 'require_pocket4_gpu') as gpu, \
+                patch.object(worker, 'load_verified_laya') as model:
+            native.return_value.require_typed_utility.side_effect = ContractError(
+                'TYPED_NDU_BINARY_REQUIRED_BEFORE_TRAINING')
+            with self.assertRaisesRegex(ContractError, 'TYPED_NDU_BINARY_REQUIRED_BEFORE_TRAINING'):
+                worker.run_job(self.job, old_learner_verified=True)
+            native.return_value.require_typed_utility.assert_called_once()
+            gpu.assert_not_called()
+            model.assert_not_called()
+        self.assertFalse(Path(self.job['output_directory']).exists())
 
 
 if __name__ == '__main__':

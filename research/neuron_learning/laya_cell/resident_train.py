@@ -208,6 +208,9 @@ def run_job(c,*,old_learner_verified=False):
  if v6:training_v6.check_training_rows(rows,cutoff_ms=c['window']['training_end_ms'])
  training_batches=batches(rows)
  frozen_price_baselines=price_refs.freeze(rows,c['window']['training_end_ms']) if v2 else None
+ native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
+ native.require_typed_utility()
+ native.objective=c['objective']
  device=require_pocket4_gpu();torch.cuda.reset_peak_memory_stats()
  raw,tok,base_id=load_verified_laya(base,read_json(base/'base-manifest.json'))
  if base_id!=parent['base_id']:raise ContractError('PARENT_BASE_MISMATCH')
@@ -215,8 +218,7 @@ def run_job(c,*,old_learner_verified=False):
  cell=ResidentDecisionCell(raw,base_id);cell.restore_parent(load_file(str(parent_dir/'adapter.safetensors')),allow_scorer_only=True)
  input_binding=price_input.bindings(parent,objective_schema=training_policy.SCHEMA) if v7 else None
  child_input_profile=input_binding['price_input_profile'] if v7 else None
- initial=cell.trainable_state();native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
- native.objective=c['objective']
+ initial=cell.trainable_state()
  parent_cutoff=parent.get('trained_until_ms',parent['window']['training_end_ms'])
  # Tokenized batches remain on CPU. The versioned PRICE phase also reuses frozen
  # scorer inputs; all trainable scorer activations are recomputed every step.

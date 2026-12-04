@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,6 +15,10 @@ from paired_net_100k_preflight.core import feature_text
 
 class ShadowTests(ForwardScopeFixture, unittest.TestCase):
     def setUp(self):
+        # Model the CLI's private evidence directories without depending on
+        # another test's umask, and contain CLI calls' process-wide side effect.
+        original_umask = os.umask(0o077)
+        self.addCleanup(os.umask, original_umask)
         ForwardScopeFixture.setUp(self)
         self.study = self.root / 'study'
         self.study.mkdir()

@@ -18,6 +18,7 @@ from laya_cell.tests.test_resident import TinyPretrained
 
 class NativeFixture:
  def __init__(self,*args):pass
+ def require_typed_utility(self):pass
  def predictive_utility(self,*args):return {'receipt_digest':'e'*64}
  def propose(self,*args):return {'proposal_digest':'f'*64}
 

@@ -1,5 +1,6 @@
 """Source-loss closeout preserves the original window and revokes current credit."""
 import io
+import os
 import shutil
 import sys
 import unittest
@@ -14,6 +15,10 @@ from laya_cell import current100k_weight_shadow_eval as E
 
 class StrictSourceFailureTests(unittest.TestCase):
     def setUp(self):
+        # The real evaluator CLI installs its private process mask. Restore it
+        # after this fixture so later tests observe their own permission policy.
+        original_umask = os.umask(0o077)
+        self.addCleanup(os.umask, original_umask)
         self.fixture = fixtures.ShadowTests('runTest')
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
