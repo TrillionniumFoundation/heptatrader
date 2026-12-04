@@ -112,9 +112,14 @@ candidate/job/native identities must not be updated to match a new release.
   missing that capability. The fixes preserve input diagnostics and extend the
   mock interface. A separate regression asserts rejection before GPU/model load.
 - Eight core-suite failures reproduced on the untouched base commit. A real CLI
-  invocation in a test leaked its private process umask into later tests. The
-  fixture now restores the original mask; all 113 affected-module tests pass
-  together, without changing production permission checks or the CI test list.
+  invocation in source-loss and shadow fixtures leaked its private process umask
+  into later tests. Those fixtures now establish their own private mask and
+  restore the original, including when reused by settlement tests. All 165
+  affected-module tests pass together, without changing production permission
+  checks or the CI test list. The first fixture-only correction exposed the
+  settlement fixture's dependence on the leaked mask; that failed run is retained.
+- The revised full learning lane passed all 1,054 tests. Full core CI remains a
+  separate required acceptance check, not inferred from those learning results.
 - An old deployed binary and the newly built binary produced exactly identical
   complete responses to a fixed legacy request; the old binary rejected the new
   capability query. An isolated audit also rebuilt a real candidate's pinned
