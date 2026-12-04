@@ -173,6 +173,9 @@ def run_job(c,*,old_learner_verified=False):
  parent_calibration.check_config(c)
  if not old_learner_verified:verify_old_learner_inactive()
  if c.get('objective') not in (OBJECTIVE,training_v2.OBJECTIVE,training_v3.OBJECTIVE,training_v4.OBJECTIVE,training_v5.OBJECTIVE,training_v6.OBJECTIVE,training_v7.OBJECTIVE,training_v8.OBJECTIVE) or c.get('profile')!=PROFILE:raise ContractError('RESIDENT_PROFILE_CHANGED')
+ native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
+ native.require_typed_utility()
+ native.objective=c['objective']
  v8=training_v8.enabled(c['objective'])
  v7=training_v7.enabled(c['objective']) or v8
  v6=training_v6.enabled(c['objective']) or v7
@@ -215,8 +218,7 @@ def run_job(c,*,old_learner_verified=False):
  cell=ResidentDecisionCell(raw,base_id);cell.restore_parent(load_file(str(parent_dir/'adapter.safetensors')),allow_scorer_only=True)
  input_binding=price_input.bindings(parent,objective_schema=training_policy.SCHEMA) if v7 else None
  child_input_profile=input_binding['price_input_profile'] if v7 else None
- initial=cell.trainable_state();native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
- native.objective=c['objective']
+ initial=cell.trainable_state()
  parent_cutoff=parent.get('trained_until_ms',parent['window']['training_end_ms'])
  # Tokenized batches remain on CPU. The versioned PRICE phase also reuses frozen
  # scorer inputs; all trainable scorer activations are recomputed every step.

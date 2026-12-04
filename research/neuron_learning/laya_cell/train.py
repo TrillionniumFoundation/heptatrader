@@ -51,8 +51,10 @@ def write_once(path:Path,value):
  with path.open('xb') as s:s.write(canonical(value)+b'\n');s.flush();os.fsync(s.fileno())
  path.chmod(0o400)
 def run_job(config):
- began=time.monotonic();torch.manual_seed(20261007);verify_old_learner_inactive();device=require_pocket4_gpu();baseline_id=verify_baseline(Path(config['baseline_directory']));window=config['window']
+ began=time.monotonic();torch.manual_seed(20261007);verify_old_learner_inactive();baseline_id=verify_baseline(Path(config['baseline_directory']));window=config['window']
  if config.get('objective')!=OBJECTIVE or config.get('profile')!=PROFILE:raise ContractError('UNREVIEWED_TRAINING_PROFILE')
+ native=NativePorts(Path(config['native_binary']),config['native_binary_sha256']);native.require_typed_utility()
+ device=require_pocket4_gpu()
  output=Path(config['output_directory'])
  if output.exists():raise ContractError('CANDIDATE_OUTPUT_MUST_BE_NEW')
  dataset_path=Path(config['dataset']);dataset=read_json(dataset_path,64*1024**2)
@@ -66,7 +68,7 @@ def run_job(config):
  total_parameters=sum(p.numel() for p in raw.parameters());cell=TradingDecisionCell(raw,base_id)
  with torch.no_grad():zero_logits=cell(**probe)[0]
  torch.testing.assert_close(zero_logits,base_logits,atol=1e-7,rtol=1e-6)
- parent_id=digest({'base':base_id,'profile':PROFILE,'adapter':'ZERO_DELTA'});initial=cell.trainable_state();native=NativePorts(Path(config['native_binary']),config['native_binary_sha256']);objective_id=digest(OBJECTIVE);dataset_id=digest(dataset)
+ parent_id=digest({'base':base_id,'profile':PROFILE,'adapter':'ZERO_DELTA'});initial=cell.trainable_state();objective_id=digest(OBJECTIVE);dataset_id=digest(dataset)
  steps=[];cell.train(True);optimizer=torch.optim.AdamW([p for p in cell.parameters() if p.requires_grad],lr=OBJECTIVE['learning_rate'],weight_decay=0.)
  for offset in range(min(OBJECTIVE['max_steps'],len(rows))):
   verify_old_learner_inactive();chosen=rows[offset:offset+2];batch={k:v.to(device) for k,v in encode_rows(tokenizer,chosen).items()};labels=torch.tensor([r['target_class'] for r in chosen],device=device);tm=torch.tensor([r['teacher_probs'] is not None for r in chosen],device=device);teachers=torch.tensor([r['teacher_probs'] or [0.]*7 for r in chosen],device=device)

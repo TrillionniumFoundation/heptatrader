@@ -57,8 +57,10 @@ def features_from_laya(raw,tokenizer,rows):
                   'pooling':'MASKED_MEAN_L2_NORMALIZED','requires_grad':features.requires_grad}
 
 def run(config):
- begin=time.monotonic();device=require_pocket4_gpu();torch.set_num_threads(2);torch.manual_seed(20261007)
+ begin=time.monotonic();torch.set_num_threads(2);torch.manual_seed(20261007)
  if config['financial_profile']!=PROFILE:raise ContractError('VALUE_PROFILE_CHANGED')
+ native=NativePorts(Path(config['native_binary']),config['native_binary_sha256']);native.require_typed_utility()
+ device=require_pocket4_gpu()
  data_path=Path(config['dataset_path']);data=read_json(data_path,32*1024**2)
  if sha_file(data_path)!=config['dataset_sha256'] or data['profile']!=PROFILE or not data['rows']:raise ContractError('VALUE_DATASET_CHANGED_OR_EMPTY')
  # Revalidate against CURRENT authoritative replay/attribution, not a caller's
@@ -82,8 +84,10 @@ def run(config):
  head,diagnostic=train_head(features,target)
  if any(p.grad is not None or p.requires_grad for p in raw.parameters()):raise ContractError('FROZEN_LAYA_RECEIVED_GRADIENT')
  if before_hash!={n:tensor_hash(p) for n,p in raw.named_parameters()}:raise ContractError('PRETRAINED_LAYA_CHANGED')
- native=NativePorts(Path(config['native_binary']),config['native_binary_sha256'])
- utility=native.call({'op':'utility','dataset_digest':digest(data),'objective_digest':digest(PROFILE),
+ utility=native.typed_utility({'op':'typed_utility','utility_profile':'MEAN_REALIZED_NET_USD_DIV100_V1',
+  'measurement_digest':digest({'schema':'heptatrader.realized-net-usd-measurement.v1',
+   'target_scale_usd':100.,'rows':[{'reward_id':r['reward_id'],'target_scaled':r['target_scaled']} for r in rows]}),
+  'dataset_digest':digest(data),'objective_digest':digest(PROFILE),
   'outcome_digest':digest([r['reward_id'] for r in rows]),
   'events':[{'instant':r['target_scaled']/len(rows),'discount':1.,'event_digest':r['reward_id']} for r in rows]})
  from safetensors.torch import save_file

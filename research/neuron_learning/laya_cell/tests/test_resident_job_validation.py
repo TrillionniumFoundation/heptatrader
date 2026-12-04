@@ -97,10 +97,12 @@ class JobInputValidationTests(unittest.TestCase):
             'closed_action_source_id': source['source_id'],
             'closed_action_parent_id': source['parent_id'],
             'closed_action_training_cutoff_ms': original.CUTOFF,
+            'native_binary': 'fixture-preflight-only', 'native_binary_sha256': 'a' * 64,
         }
 
     def admit(self, job=None):
         with patch.object(worker, 'require_pocket4_gpu', side_effect=_InputsAccepted), \
+                patch.object(worker, 'ResidentNative'), \
                 patch.object(worker, 'load_verified_laya', side_effect=AssertionError('model loading forbidden')):
             worker.run_job(self.job if job is None else job, old_learner_verified=True)
 
