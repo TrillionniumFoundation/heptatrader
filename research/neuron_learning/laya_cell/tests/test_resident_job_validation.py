@@ -169,6 +169,19 @@ class JobInputValidationTests(unittest.TestCase):
             with self.subTest(policy=policy.SCHEMA), self.assertRaisesRegex(ContractError, 'EPISODE_ROW_FINGERPRINT'):
                 self.admit(changed)
 
+    def test_native_capability_rejection_precedes_gpu_and_model_loading(self):
+        with patch.object(worker, 'ResidentNative') as native, \
+                patch.object(worker, 'require_pocket4_gpu') as gpu, \
+                patch.object(worker, 'load_verified_laya') as model:
+            native.return_value.require_typed_utility.side_effect = ContractError(
+                'TYPED_NDU_BINARY_REQUIRED_BEFORE_TRAINING')
+            with self.assertRaisesRegex(ContractError, 'TYPED_NDU_BINARY_REQUIRED_BEFORE_TRAINING'):
+                worker.run_job(self.job, old_learner_verified=True)
+            native.return_value.require_typed_utility.assert_called_once()
+            gpu.assert_not_called()
+            model.assert_not_called()
+        self.assertFalse(Path(self.job['output_directory']).exists())
+
 
 if __name__ == '__main__':
     unittest.main()

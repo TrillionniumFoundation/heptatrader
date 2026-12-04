@@ -173,9 +173,6 @@ def run_job(c,*,old_learner_verified=False):
  parent_calibration.check_config(c)
  if not old_learner_verified:verify_old_learner_inactive()
  if c.get('objective') not in (OBJECTIVE,training_v2.OBJECTIVE,training_v3.OBJECTIVE,training_v4.OBJECTIVE,training_v5.OBJECTIVE,training_v6.OBJECTIVE,training_v7.OBJECTIVE,training_v8.OBJECTIVE) or c.get('profile')!=PROFILE:raise ContractError('RESIDENT_PROFILE_CHANGED')
- native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
- native.require_typed_utility()
- native.objective=c['objective']
  v8=training_v8.enabled(c['objective'])
  v7=training_v7.enabled(c['objective']) or v8
  v6=training_v6.enabled(c['objective']) or v7
@@ -211,6 +208,9 @@ def run_job(c,*,old_learner_verified=False):
  if v6:training_v6.check_training_rows(rows,cutoff_ms=c['window']['training_end_ms'])
  training_batches=batches(rows)
  frozen_price_baselines=price_refs.freeze(rows,c['window']['training_end_ms']) if v2 else None
+ native=ResidentNative(Path(c['native_binary']),c['native_binary_sha256'])
+ native.require_typed_utility()
+ native.objective=c['objective']
  device=require_pocket4_gpu();torch.cuda.reset_peak_memory_stats()
  raw,tok,base_id=load_verified_laya(base,read_json(base/'base-manifest.json'))
  if base_id!=parent['base_id']:raise ContractError('PARENT_BASE_MISMATCH')

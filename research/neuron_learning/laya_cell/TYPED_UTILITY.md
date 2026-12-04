@@ -77,6 +77,8 @@ the calibrated comparison without rewriting historical proposals or receipts.
 Updated training requires a binary advertising `utility_capabilities` with
 `heptatrader.typed-utility.v1` and both profiles. All three affected training
 entry points check this before loading a model or running a forward/optimizer.
+Resident input and parent-lineage validation still precede that capability check,
+so a malformed job retains its original diagnostic and never reaches the GPU.
 A Python-only rollout with an old binary therefore fails before expensive work.
 There is no silent fallback to ambiguous old units.
 
@@ -101,10 +103,18 @@ candidate/job/native identities must not be updated to match a new release.
   manifest replacement, changed probabilities, label/time/input mismatches,
   objective mutation, calibration downgrade and old-binary preflight rejection.
 - Thirty existing calibration tests passed unchanged.
-- Twenty targeted CPU tests passed in the deployed Python dependency environment:
-  the fifteen new cases plus real job admission and synthetic tiny-model v6
-  training/calibration/registration tests. GPU visibility was disabled, and no
-  production model or production ledger was used by those tests.
+- Forty-three targeted CPU tests passed in the deployed Python dependency
+  environment: the fifteen new cases plus job admission, lineage, row accounting,
+  optimizer rollback, tiny-model v5/v6 training and calibration tests. GPU
+  visibility was disabled, and no production model or production ledger was used.
+- The first full CI found eighteen learning-fixture errors; these identified an
+  early capability check obscuring existing input errors and two mock ports
+  missing that capability. The fixes preserve input diagnostics and extend the
+  mock interface. A separate regression asserts rejection before GPU/model load.
+- Eight core-suite failures reproduced on the untouched base commit. A real CLI
+  invocation in a test leaked its private process umask into later tests. The
+  fixture now restores the original mask; all 113 affected-module tests pass
+  together, without changing production permission checks or the CI test list.
 - An old deployed binary and the newly built binary produced exactly identical
   complete responses to a fixed legacy request; the old binary rejected the new
   capability query. An isolated audit also rebuilt a real candidate's pinned
